@@ -1,0 +1,113 @@
+@page "/"
+@rendermode InteractiveServer
+@using BlazorOrderApp.Application.Interfaces
+@using BlazorOrderApp.Domain.Entities
+@using BlazorOrderApp.Domain.Specifications
+@using BlazorOrderApp.Web.Components.Shared
+@inject IOrderService OrderService
+@inject NavigationManager Nav
+
+<MudText Typo="Typo.h4" Class="mb-1" Style="font-weight:700;">Dashboard</MudText>
+<MudText Typo="Typo.body2" Class="mb-5" Style="color:var(--mud-palette-text-secondary)">
+    Welcome back — here's a quick overview of your orders.
+</MudText>
+
+@if (_loading)
+{
+    <MudGrid>
+        @for (int i = 0; i < 4; i++) {
+            <MudItem xs="12" sm="6" md="3">
+                <MudSkeleton Height="110px" Style="border-radius:12px;" />
+            </MudItem>
+        }
+    </MudGrid>
+}
+else
+{
+    <!-- KPI Cards -->
+    <MudGrid Class="mb-6">
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Elevation="0" Class="pa-4" Style="border:1px solid var(--mud-palette-divider);border-radius:12px;">
+                <MudText Typo="Typo.caption" Style="text-transform:uppercase;letter-spacing:.08em;opacity:.6">Total Orders</MudText>
+                <MudText Typo="Typo.h4" Style="font-weight:700;">@_totalOrders</MudText>
+                <MudIcon Icon="@Icons.Material.Filled.ShoppingCart" Style="opacity:.2;font-size:2.5rem;float:right;margin-top:-40px;" />
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Elevation="0" Class="pa-4" Style="border:1px solid var(--mud-palette-divider);border-radius:12px;">
+                <MudText Typo="Typo.caption" Style="text-transform:uppercase;letter-spacing:.08em;opacity:.6">Pending</MudText>
+                <MudText Typo="Typo.h4" Style="font-weight:700;color:var(--mud-palette-warning)">@_pending</MudText>
+                <MudIcon Icon="@Icons.Material.Filled.HourglassEmpty" Style="opacity:.2;font-size:2.5rem;float:right;margin-top:-40px;" />
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Elevation="0" Class="pa-4" Style="border:1px solid var(--mud-palette-divider);border-radius:12px;">
+                <MudText Typo="Typo.caption" Style="text-transform:uppercase;letter-spacing:.08em;opacity:.6">Delivered</MudText>
+                <MudText Typo="Typo.h4" Style="font-weight:700;color:var(--mud-palette-success)">@_delivered</MudText>
+                <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Style="opacity:.2;font-size:2.5rem;float:right;margin-top:-40px;" />
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Elevation="0" Class="pa-4" Style="border:1px solid var(--mud-palette-divider);border-radius:12px;">
+                <MudText Typo="Typo.caption" Style="text-transform:uppercase;letter-spacing:.08em;opacity:.6">Total Revenue</MudText>
+                <MudText Typo="Typo.h4" Style="font-weight:700;color:var(--mud-palette-primary)">CHF @_revenue.ToString("N0")</MudText>
+                <MudIcon Icon="@Icons.Material.Filled.AttachMoney" Style="opacity:.2;font-size:2.5rem;float:right;margin-top:-40px;" />
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+
+    <!-- Recent Orders -->
+    <MudText Typo="Typo.subtitle1" Class="mb-3" Style="font-weight:700;">Recent Orders</MudText>
+    <MudPaper Elevation="0" Style="border:1px solid var(--mud-palette-divider);border-radius:12px;overflow:hidden;">
+        <MudTable Items="@_recentOrders" Hover="true" Dense="false" Elevation="0"
+                  OnRowClick="@((TableRowClickEventArgs<Application.DTOs.OrderDto> e) => Nav.NavigateTo($"/orders/{e.Item.Id}"))"
+                  RowStyle="cursor:pointer;">
+            <HeaderContent>
+                <MudTh>Order #</MudTh>
+                <MudTh>Customer</MudTh>
+                <MudTh>Date</MudTh>
+                <MudTh>Status</MudTh>
+                <MudTh Style="text-align:right">Total</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd><MudText Style="font-weight:600;font-family:monospace;">@context.OrderNumber</MudText></MudTd>
+                <MudTd>@context.CustomerName</MudTd>
+                <MudTd>@context.OrderDate.ToString("dd MMM yyyy")</MudTd>
+                <MudTd><OrderStatusChip Status="@context.Status" /></MudTd>
+                <MudTd Style="text-align:right;font-weight:700;">CHF @context.TotalAmount.ToString("F2")</MudTd>
+            </RowTemplate>
+        </MudTable>
+        <MudDivider />
+        <div class="pa-3">
+            <MudButton Href="/orders" Variant="Variant.Text" Color="Color.Primary"
+                       EndIcon="@Icons.Material.Filled.ArrowForward">
+                View all orders
+            </MudButton>
+        </div>
+    </MudPaper>
+}
+
+@code {
+    bool _loading = true;
+    int _totalOrders, _pending, _delivered;
+    decimal _revenue;
+    IReadOnlyList<Application.DTOs.OrderDto> _recentOrders = new List<Application.DTOs.OrderDto>();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var filter = new OrderFilterParams { Page = 1, PageSize = 5 };
+        var result = await OrderService.GetOrdersAsync(filter);
+
+        _totalOrders = result.TotalCount;
+        _recentOrders = result.Items;
+
+        var allFilter = new OrderFilterParams { Page = 1, PageSize = 1000 };
+        var all = await OrderService.GetOrdersAsync(allFilter);
+
+        _pending = all.Items.Count(o => o.Status == OrderStatus.Pending);
+        _delivered = all.Items.Count(o => o.Status == OrderStatus.Delivered);
+        _revenue = all.Items.Sum(o => o.TotalAmount);
+
+        _loading = false;
+    }
+}

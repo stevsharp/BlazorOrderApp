@@ -1,0 +1,74 @@
+@inherits LayoutComponentBase
+@using MudBlazor
+
+<MudThemeProvider Theme="_theme" IsDarkMode="_isDark" />
+<MudPopoverProvider />
+<MudDialogProvider FullWidth="true" MaxWidth="MaxWidth.Small" />
+<MudSnackbarProvider />
+
+<MudLayout>
+    <MudAppBar Elevation="0" Style="border-bottom:1px solid var(--mud-palette-divider);">
+        <MudIconButton Icon="@Icons.Material.Filled.Menu"
+                       Color="Color.Inherit"
+                       Edge="Edge.Start"
+                       OnClick="@(() => _drawerOpen = !_drawerOpen)" />
+        <MudText Typo="Typo.h6" Style="font-weight:700;letter-spacing:-0.5px;">
+            🛒 OrderFlow
+        </MudText>
+        <MudSpacer />
+        <MudTooltip Text="@(_isDark ? "Switch to Light" : "Switch to Dark")">
+            <MudIconButton Icon="@(_isDark ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)"
+                           Color="Color.Inherit"
+                           OnClick="ToggleTheme" />
+        </MudTooltip>
+    </MudAppBar>
+
+    <MudDrawer @bind-Open="_drawerOpen" Elevation="0"
+               Style="border-right:1px solid var(--mud-palette-divider);">
+        <MudDrawerHeader>
+            <MudText Typo="Typo.subtitle1" Style="font-weight:700;">Navigation</MudText>
+        </MudDrawerHeader>
+        <MudNavMenu>
+            <MudNavLink Href="/" Match="NavLinkMatch.All"
+                        Icon="@Icons.Material.Filled.Dashboard">
+                Dashboard
+            </MudNavLink>
+            <MudNavLink Href="/orders"
+                        Icon="@Icons.Material.Filled.ShoppingCart">
+                Orders
+            </MudNavLink>
+        </MudNavMenu>
+    </MudDrawer>
+
+    <MudMainContent>
+        <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="pa-6">
+            @Body
+        </MudContainer>
+    </MudMainContent>
+</MudLayout>
+
+@code {
+    bool _drawerOpen = true;
+    bool _isDark = false;
+
+    MudTheme _theme = new()
+    {
+        PaletteLight = new PaletteLight
+        {
+            Primary = "#5C6BC0",
+            Secondary = "#26A69A",
+            AppbarBackground = "#FFFFFF",
+            AppbarText = "#1A1A2E",
+            Background = "#F8F9FC",
+            Surface = "#FFFFFF",
+            DrawerBackground = "#FFFFFF",
+        },
+        PaletteDark = new PaletteDark
+        {
+            Primary = "#7986CB",
+            Secondary = "#4DB6AC",
+        }
+    };
+
+    void ToggleTheme() => _isDark = !_isDark;
+}

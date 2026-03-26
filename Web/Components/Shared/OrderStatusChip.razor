@@ -1,0 +1,24 @@
+@using BlazorOrderApp.Domain.Entities
+
+<MudChip T="string"
+         Color="@GetColor(Status)"
+         Size="Size.Small"
+         Variant="Variant.Filled"
+         Style="font-weight:600;font-size:0.7rem;">
+    @Status.ToString()
+</MudChip>
+
+@code {
+    [Parameter] public OrderStatus Status { get; set; }
+
+    Color GetColor(OrderStatus s) => s switch
+    {
+        OrderStatus.Pending => Color.Default,
+        OrderStatus.Confirmed => Color.Info,
+        OrderStatus.Processing => Color.Warning,
+        OrderStatus.Shipped => Color.Primary,
+        OrderStatus.Delivered => Color.Success,
+        OrderStatus.Cancelled => Color.Error,
+        _ => Color.Default
+    };
+}

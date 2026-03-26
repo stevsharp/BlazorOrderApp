@@ -1,0 +1,185 @@
+@using BlazorOrderApp.Application.DTOs
+@using BlazorOrderApp.Application.Validators
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6">
+            <MudIcon Icon="@(IsEdit ? Icons.Material.Filled.Edit : Icons.Material.Filled.AddShoppingCart)" Class="mr-2" />
+            @(IsEdit ? $"Edit Order {OrderNumber}" : "New Order")
+        </MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudGrid>
+            <MudItem xs="12" sm="6">
+                <MudTextField T="string"
+                              Value="@Model.CustomerName"
+                              ValueChanged="@((string v) => Model.CustomerName = v)"
+                              Label="Customer Name"
+                              Variant="Variant.Outlined"
+                              Immediate="true"
+                              Error="@_errors.ContainsKey(nameof(Model.CustomerName))"
+                              ErrorText="@_errors.GetValueOrDefault(nameof(Model.CustomerName))" />
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                <MudTextField T="string"
+                              Value="@Model.CustomerEmail"
+                              ValueChanged="@((string v) => Model.CustomerEmail = v)"
+                              Label="Customer Email"
+                              Variant="Variant.Outlined"
+                              InputType="InputType.Email"
+                              Immediate="true"
+                              Error="@_errors.ContainsKey(nameof(Model.CustomerEmail))"
+                              ErrorText="@_errors.GetValueOrDefault(nameof(Model.CustomerEmail))" />
+            </MudItem>
+            <MudItem xs="12">
+                <MudTextField T="string"
+                              Value="@Model.Notes"
+                              ValueChanged="@((string v) => Model.Notes = v)"
+                              Label="Notes"
+                              Variant="Variant.Outlined"
+                              Lines="2" />
+            </MudItem>
+        </MudGrid>
+
+        <MudDivider Class="my-4" />
+        <div class="d-flex justify-space-between align-center mb-2">
+            <MudText Typo="Typo.subtitle1" Style="font-weight:700;">Order Items</MudText>
+            <MudButton StartIcon="@Icons.Material.Filled.Add"
+                       Variant="Variant.Outlined"
+                       Color="Color.Primary"
+                       Size="Size.Small"
+                       OnClick="AddItem">
+                Add Item
+            </MudButton>
+        </div>
+
+        @if (_itemErrors)
+        {
+            <MudAlert Severity="Severity.Error" Class="mb-3" Dense="true">Order must have at least one item.</MudAlert>
+        }
+
+        @for (int i = 0; i < Model.Items.Count; i++)
+        {
+            var index = i;
+            <MudPaper Elevation="1" Class="pa-3 mb-3" Style="border-radius:8px;">
+                <MudGrid>
+                    <MudItem xs="12" sm="5">
+                        <MudTextField T="string"
+                                      Value="@Model.Items[index].ProductName"
+                                      ValueChanged="@((string v) => Model.Items[index].ProductName = v)"
+                                      Label="Product Name"
+                                      Variant="Variant.Outlined"
+                                      Dense="true"
+                                      Immediate="true" />
+                    </MudItem>
+                    <MudItem xs="12" sm="2">
+                        <MudTextField T="string"
+                                      Value="@Model.Items[index].ProductCode"
+                                      ValueChanged="@((string? v) => Model.Items[index].ProductCode = v)"
+                                      Label="Code"
+                                      Variant="Variant.Outlined"
+                                      Dense="true"
+                                      Immediate="true" />
+                    </MudItem>
+                    <MudItem xs="4" sm="1">
+                        <MudNumericField T="int"
+                                         Value="@Model.Items[index].Quantity"
+                                         ValueChanged="@((int v) => Model.Items[index].Quantity = v)"
+                                         Label="Qty"
+                                         Variant="Variant.Outlined"
+                                         Min="1"
+                                         Dense="true" />
+                    </MudItem>
+                    <MudItem xs="4" sm="2">
+                        <MudNumericField T="decimal"
+                                         Value="@Model.Items[index].UnitPrice"
+                                         ValueChanged="@((decimal v) => Model.Items[index].UnitPrice = v)"
+                                         Label="Unit Price"
+                                         Variant="Variant.Outlined"
+                                         Format="F2"
+                                         Dense="true"
+                                         Adornment="Adornment.Start"
+                                         AdornmentText="CHF" />
+                    </MudItem>
+                    <MudItem xs="3" sm="1">
+                        <MudNumericField T="decimal"
+                                         Value="@Model.Items[index].Discount"
+                                         ValueChanged="@((decimal v) => Model.Items[index].Discount = v)"
+                                         Label="Disc."
+                                         Variant="Variant.Outlined"
+                                         Format="F2"
+                                         Dense="true" />
+                    </MudItem>
+                    <MudItem xs="1" Class="d-flex align-center justify-center">
+                        <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline"
+                                       Color="Color.Error"
+                                       Size="Size.Small"
+                                       OnClick="@(() => RemoveItem(index))" />
+                    </MudItem>
+                </MudGrid>
+                <MudText Typo="Typo.caption" Class="mt-1" Style="color:var(--mud-palette-text-secondary)">
+                    Line total: CHF @((Model.Items[index].UnitPrice * Model.Items[index].Quantity - Model.Items[index].Discount).ToString("F2"))
+                </MudText>
+            </MudPaper>
+        }
+
+        <MudDivider Class="my-3" />
+        <MudText Typo="Typo.subtitle1" Align="Align.Right">
+            <strong>Order Total: CHF @Model.Items.Sum(i => i.UnitPrice * i.Quantity - i.Discount).ToString("F2")</strong>
+        </MudText>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel" Variant="Variant.Text">Cancel</MudButton>
+        <MudButton OnClick="Submit" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save">
+            @(IsEdit ? "Save Changes" : "Create Order")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] MudDialogInstance MudDialog { get; set; } = null!;
+    [Parameter] public CreateOrderDto Model { get; set; } = new();
+    [Parameter] public bool IsEdit { get; set; }
+    [Parameter] public string? OrderNumber { get; set; }
+
+    Dictionary<string, string> _errors = new();
+    bool _itemErrors;
+
+    void AddItem()
+    {
+        Model.Items.Add(new CreateOrderItemDto { Quantity = 1 });
+        StateHasChanged();
+    }
+
+    void RemoveItem(int index)
+    {
+        Model.Items.RemoveAt(index);
+        StateHasChanged();
+    }
+
+    async Task Submit()
+    {
+        _errors.Clear();
+        _itemErrors = false;
+
+        var validator = new CreateOrderValidator();
+        var result = await validator.ValidateAsync(Model);
+
+        if (!result.IsValid)
+        {
+            foreach (var e in result.Errors)
+            {
+                if (e.PropertyName.StartsWith("Items"))
+                    _itemErrors = true;
+                else
+                    _errors[e.PropertyName] = e.ErrorMessage;
+            }
+            StateHasChanged();
+            return;
+        }
+
+        MudDialog.Close(DialogResult.Ok(Model));
+    }
+
+    void Cancel() => MudDialog.Cancel();
+}

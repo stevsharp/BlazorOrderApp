@@ -1,0 +1,328 @@
+@page "/orders/{Id:int}"
+@rendermode InteractiveServer
+@using BlazorOrderApp.Application.DTOs
+@using BlazorOrderApp.Application.Interfaces
+@using BlazorOrderApp.Domain.Entities
+@using BlazorOrderApp.Web.Components.Dialogs
+@using BlazorOrderApp.Web.Components.Shared
+@inject IOrderService OrderService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject NavigationManager Nav
+
+<MudBreadcrumbs Items="@_breadcrumbs" Class="mb-2 pa-0" />
+
+@if (_loading)
+{
+    <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="mb-4" />
+    <MudSkeleton Width="40%" Height="42px" Class="mb-2" />
+    <MudSkeleton Width="25%" Height="24px" Class="mb-6" />
+}
+else if (_order is null)
+{
+    <MudAlert Severity="Severity.Error">Order not found.</MudAlert>
+}
+else
+{
+    <!-- Header -->
+    <div class="d-flex justify-space-between align-center mb-4 flex-wrap gap-2">
+        <div>
+            <MudText Typo="Typo.h4" Style="font-weight:700;">@_order.OrderNumber</MudText>
+            <div class="d-flex align-center gap-2 mt-1">
+                <OrderStatusChip Status="@_order.Status" />
+                <MudText Typo="Typo.body2" Style="color:var(--mud-palette-text-secondary)">
+                    Placed on @_order.OrderDate.ToString("dd MMMM yyyy, HH:mm")
+                </MudText>
+            </div>
+        </div>
+        <div class="d-flex gap-2 align-center">
+            <MudSelect T="OrderStatus"
+                       Value="@_order.Status"
+                       ValueChanged="UpdateStatus"
+                       Label="Update Status"
+                       Variant="Variant.Outlined"
+                       Dense="true"
+                       Style="min-width:160px">
+                @foreach (OrderStatus s in Enum.GetValues(typeof(OrderStatus)))
+                {
+                    <MudSelectItem T="OrderStatus" Value="@s">@s</MudSelectItem>
+                }
+            </MudSelect>
+            <MudButton Variant="Variant.Outlined"
+                       StartIcon="@Icons.Material.Filled.Edit"
+                       OnClick="OpenEditDialog">
+                Edit
+            </MudButton>
+            <MudButton Variant="Variant.Outlined"
+                       Color="Color.Default"
+                       StartIcon="@Icons.Material.Filled.ArrowBack"
+                       OnClick="@(() => Nav.NavigateTo("/orders"))">
+                Back
+            </MudButton>
+        </div>
+    </div>
+
+    <MudGrid>
+        <!-- Customer Card -->
+        <MudItem xs="12" md="4">
+            <MudPaper Elevation="0" Class="pa-4" Style="border:1px solid var(--mud-palette-divider);border-radius:12px;height:100%">
+                <MudText Typo="Typo.overline" Class="mb-3">Customer</MudText>
+                <div class="d-flex align-center gap-3 mb-3">
+                    <MudAvatar Color="Color.Primary" Size="Size.Large">
+                        @_order.CustomerName[0]
+                    </MudAvatar>
+                    <div>
+                        <MudText Typo="Typo.body1" Style="font-weight:600;">@_order.CustomerName</MudText>
+                        <MudText Typo="Typo.body2" Style="color:var(--mud-palette-text-secondary)">@_order.CustomerEmail</MudText>
+                    </div>
+                </div>
+                @if (!string.IsNullOrEmpty(_order.Notes))
+                {
+                    <MudDivider Class="my-3" />
+                    <MudText Typo="Typo.overline" Class="mb-1">Notes</MudText>
+                    <MudText Typo="Typo.body2">@_order.Notes</MudText>
+                }
+            </MudPaper>
+        </MudItem>
+
+        <!-- Summary Card -->
+        <MudItem xs="12" md="8">
+            <MudPaper Elevation="0" Class="pa-4" Style="border:1px solid var(--mud-palette-divider);border-radius:12px;">
+                <MudText Typo="Typo.overline" Class="mb-3">Summary</MudText>
+                <MudGrid>
+                    <MudItem xs="6" sm="3">
+                        <MudText Typo="Typo.caption" Style="opacity:.6">Items</MudText>
+                        <MudText Typo="Typo.h5" Style="font-weight:700;">@_order.Items.Count</MudText>
+                    </MudItem>
+                    <MudItem xs="6" sm="3">
+                        <MudText Typo="Typo.caption" Style="opacity:.6">Quantity</MudText>
+                        <MudText Typo="Typo.h5" Style="font-weight:700;">@_order.Items.Sum(i => i.Quantity)</MudText>
+                    </MudItem>
+                    <MudItem xs="6" sm="3">
+                        <MudText Typo="Typo.caption" Style="opacity:.6">Discount</MudText>
+                        <MudText Typo="Typo.h5" Style="font-weight:700;">CHF @_order.Items.Sum(i => i.Discount).ToString("F2")</MudText>
+                    </MudItem>
+                    <MudItem xs="6" sm="3">
+                        <MudText Typo="Typo.caption" Style="opacity:.6">Total</MudText>
+                        <MudText Typo="Typo.h5" Style="font-weight:700;color:var(--mud-palette-primary)">
+                            CHF @_order.TotalAmount.ToString("F2")
+                        </MudText>
+                    </MudItem>
+                </MudGrid>
+            </MudPaper>
+        </MudItem>
+
+        <!-- Order Items -->
+        <MudItem xs="12">
+            <MudPaper Elevation="0" Style="border:1px solid var(--mud-palette-divider);border-radius:12px;overflow:hidden;">
+                <div class="d-flex justify-space-between align-center pa-4">
+                    <MudText Typo="Typo.subtitle1" Style="font-weight:700;">Order Items</MudText>
+                    <MudButton Variant="Variant.Outlined"
+                               Size="Size.Small"
+                               StartIcon="@Icons.Material.Filled.Add"
+                               OnClick="OpenAddItemDialog"
+                               Color="Color.Primary">
+                        Add Item
+                    </MudButton>
+                </div>
+                <MudDivider />
+                <MudTable T="OrderItemDto"
+                          Items="@_order.Items"
+                          Hover="true"
+                          Dense="false"
+                          Elevation="0">
+                    <HeaderContent>
+                        <MudTh>Product</MudTh>
+                        <MudTh>Code</MudTh>
+                        <MudTh Style="text-align:center">Qty</MudTh>
+                        <MudTh Style="text-align:right">Unit Price</MudTh>
+                        <MudTh Style="text-align:right">Discount</MudTh>
+                        <MudTh Style="text-align:right">Total</MudTh>
+                        <MudTh Style="text-align:center">Actions</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd DataLabel="Product">
+                            <MudText Typo="Typo.body2" Style="font-weight:500;">@context.ProductName</MudText>
+                        </MudTd>
+                        <MudTd DataLabel="Code">
+                            <MudText Typo="Typo.caption" Style="font-family:monospace;opacity:.7">@(context.ProductCode ?? "—")</MudText>
+                        </MudTd>
+                        <MudTd DataLabel="Qty" Style="text-align:center">
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@context.Quantity</MudChip>
+                        </MudTd>
+                        <MudTd DataLabel="Unit Price" Style="text-align:right">CHF @context.UnitPrice.ToString("F2")</MudTd>
+                        <MudTd DataLabel="Discount" Style="text-align:right">
+                            @if (context.Discount > 0)
+                            {
+                                <MudText Style="color:var(--mud-palette-success)">− CHF @context.Discount.ToString("F2")</MudText>
+                            }
+                            else { <span>—</span> }
+                        </MudTd>
+                        <MudTd DataLabel="Total" Style="text-align:right;font-weight:700;">CHF @context.TotalPrice.ToString("F2")</MudTd>
+                        <MudTd DataLabel="Actions" Style="text-align:center;white-space:nowrap;">
+                            <MudTooltip Text="Edit Item">
+                                <MudIconButton Icon="@Icons.Material.Filled.Edit"
+                                               Size="Size.Small"
+                                               OnClick="@(() => OpenEditItemDialog(context))" />
+                            </MudTooltip>
+                            <MudTooltip Text="Delete Item">
+                                <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline"
+                                               Size="Size.Small"
+                                               Color="Color.Error"
+                                               OnClick="@(() => DeleteItem(context))" />
+                            </MudTooltip>
+                        </MudTd>
+                    </RowTemplate>
+                    <FooterContent>
+                        <MudTFootRow>
+                            <MudTd colspan="5" Style="text-align:right;font-weight:700;padding-right:8px;">Order Total:</MudTd>
+                            <MudTd Style="text-align:right;font-weight:700;font-size:1.1rem;color:var(--mud-palette-primary)">
+                                CHF @_order.TotalAmount.ToString("F2")
+                            </MudTd>
+                            <MudTd />
+                        </MudTFootRow>
+                    </FooterContent>
+                    <NoRecordsContent>
+                        <MudStack AlignItems="AlignItems.Center" Class="pa-6">
+                            <MudIcon Icon="@Icons.Material.Filled.ShoppingCartCheckout" Style="font-size:2.5rem;opacity:0.3;" />
+                            <MudText Typo="Typo.body2" Style="opacity:0.5">No items in this order yet</MudText>
+                        </MudStack>
+                    </NoRecordsContent>
+                </MudTable>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    OrderDto? _order;
+    bool _loading = true;
+
+    List<BreadcrumbItem> _breadcrumbs = new()
+    {
+        new BreadcrumbItem("Orders", href: "/orders"),
+        new BreadcrumbItem("Detail", href: null, disabled: true)
+    };
+
+    protected override async Task OnParametersSetAsync() => await LoadOrder();
+
+    async Task LoadOrder()
+    {
+        _loading = true;
+        StateHasChanged();
+        _order = await OrderService.GetOrderByIdAsync(Id);
+        if (_order != null)
+            _breadcrumbs[1] = new BreadcrumbItem(_order.OrderNumber, href: null, disabled: true);
+        _loading = false;
+        StateHasChanged();
+    }
+
+    async Task UpdateStatus(OrderStatus status)
+    {
+        await OrderService.UpdateOrderStatusAsync(Id, status);
+        Snackbar.Add($"Status updated to {status}", Severity.Success);
+        await LoadOrder();
+    }
+
+    async Task OpenEditDialog()
+    {
+        if (_order is null) return;
+        var model = new CreateOrderDto
+        {
+            CustomerName = _order.CustomerName,
+            CustomerEmail = _order.CustomerEmail,
+            Notes = _order.Notes,
+            Items = _order.Items.Select(i => new CreateOrderItemDto
+            {
+                ProductName = i.ProductName,
+                ProductCode = i.ProductCode,
+                Quantity = i.Quantity,
+                UnitPrice = i.UnitPrice,
+                Discount = i.Discount
+            }).ToList()
+        };
+
+        var parameters = new DialogParameters<OrderDialog>
+        {
+            { x => x.Model, model },
+            { x => x.IsEdit, true },
+            { x => x.OrderNumber, _order.OrderNumber }
+        };
+        var opts = new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true, CloseButton = true };
+        var dialog = await DialogService.ShowAsync<OrderDialog>("Edit Order", parameters, opts);
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false, Data: CreateOrderDto dto })
+        {
+            await OrderService.UpdateOrderAsync(Id, dto);
+            Snackbar.Add("Order updated!", Severity.Success);
+            await LoadOrder();
+        }
+    }
+
+    async Task OpenAddItemDialog()
+    {
+        var model = new CreateOrderItemDto { Quantity = 1 };
+        var parameters = new DialogParameters<OrderItemDialog>
+        {
+            { x => x.Model, model },
+            { x => x.IsEdit, false }
+        };
+        var opts = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true };
+        var dialog = await DialogService.ShowAsync<OrderItemDialog>("Add Item", parameters, opts);
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false, Data: CreateOrderItemDto dto })
+        {
+            await OrderService.AddOrderItemAsync(Id, dto);
+            Snackbar.Add("Item added!", Severity.Success);
+            await LoadOrder();
+        }
+    }
+
+    async Task OpenEditItemDialog(OrderItemDto item)
+    {
+        var model = new CreateOrderItemDto
+        {
+            ProductName = item.ProductName,
+            ProductCode = item.ProductCode,
+            Quantity = item.Quantity,
+            UnitPrice = item.UnitPrice,
+            Discount = item.Discount
+        };
+        var parameters = new DialogParameters<OrderItemDialog>
+        {
+            { x => x.Model, model },
+            { x => x.IsEdit, true }
+        };
+        var opts = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true };
+        var dialog = await DialogService.ShowAsync<OrderItemDialog>("Edit Item", parameters, opts);
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false, Data: CreateOrderItemDto dto })
+        {
+            await OrderService.UpdateOrderItemAsync(Id, item.Id, dto);
+            Snackbar.Add("Item updated!", Severity.Success);
+            await LoadOrder();
+        }
+    }
+
+    async Task DeleteItem(OrderItemDto item)
+    {
+        var parameters = new DialogParameters<ConfirmDialog>
+        {
+            { x => x.Message, $"Remove \"{item.ProductName}\" from this order?" }
+        };
+        var dialog = await DialogService.ShowAsync<ConfirmDialog>("Remove Item", parameters);
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false })
+        {
+            await OrderService.DeleteOrderItemAsync(Id, item.Id);
+            Snackbar.Add("Item removed.", Severity.Warning);
+            await LoadOrder();
+        }
+    }
+}
